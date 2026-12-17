@@ -181,7 +181,7 @@ function parseXML(xml) {
       const raw = pub ? new Date(pub) : null;
       let date, est=false;
       if(raw && !isNaN(raw.getTime())){ date = raw; }
-      else { date = new Date(Date.now() - idx*60000); est = true; }
+      else { date = new Date(Date.now() - idx*60000); est = true; } // kein/ungültiges Datum (z. B. BILD) → nach Feed-Reihenfolge oben, ohne Zeitangabe
       return {title, link, pub, date, est};
     });
     return items.filter(i=>i.title.length>3);
@@ -200,6 +200,7 @@ async function fetchFeed(url) {
   for (const strat of strategies) {
     try { const text = await strat(); if (text) { const items = parseXML(text); if (items.length > 0) return items; } } catch(e) {}
   }
+  // rss2json – holt den Feed serverseitig (greift oft, wo Proxys geblockt werden)
   try {
     const r = await fetch(`https://api.rss2json.com/v1/api.json?count=50&rss_url=${encodeURIComponent(url)}`, {signal:AbortSignal.timeout(12000)});
     if (r.ok) {
@@ -223,6 +224,7 @@ async function fetchFeed(url) {
   return null;
 }
 
+// Clustering: gleiche Story über mehrere Quellen erkennen und als "TOP"-Kachel bündeln
 const STOP = new Set(['about','after','again','could','would','should','their','there','these','those','which','while','where','being','first','still','three','under','since','other','against','among','because','before','during','people','after','says','star','stars','actor','actress','movie','film','series','season','trailer','video','photos','watch','report','reveals','shares','breaks',
 'einen','gegen','nicht','werden','haben','wegen','immer','schon','wieder','sollte','koennte','wurde','worden','diese','dieser','einem','einer','durch','zwischen','mehr','sein']);
 function sigWords(t){
@@ -270,6 +272,7 @@ function topColumnHTML(q){
   </div>`;
 }
 
+// Ein Kästchen je Quelle: zeigt nur die Meldungen dieser Quelle, neueste zuerst, einzeln scrollbar
 function boxItem(i){
   const c = SRC[i.src] || 'var(--faint)';
   const t = i.est ? '' : timeAgo(i.date);
@@ -282,7 +285,7 @@ function boxHTML(feed, q){
   let items = feed.status==='ok' ? feed.items : [];
   const nameHit = (feed.name||'').toLowerCase().includes(q);
   if(q) items = items.filter(i=>i.title.toLowerCase().includes(q) || nameHit);
-  if(q && !items.length) return '';
+  if(q && !items.length) return '';            // bei Suche leere Kästchen ausblenden
   const color = SRC[feed.name] || 'var(--faint)';
   const body = items.length ? items.map(i=>boxItem({...i,src:feed.name})).join('')
     : (feed.status==='loading'||feed.status==='pending' ? `<div class="col-msg">⟳ lädt…</div>`
@@ -294,14 +297,16 @@ function boxHTML(feed, q){
   </div>`;
 }
 
+// Wie viele Spalten passen nebeneinander (Mindestbreite 230 px)?
 function colCount(){
   const grid = document.getElementById('columns');
-  const w = (grid ? grid.clientWidth : window.innerWidth) - 20;
+  const w = (grid ? grid.clientWidth : window.innerWidth) - 20; // minus Innenabstand
   const min = 230, gap = 10;
   return Math.max(1, Math.floor((w + gap) / (min + gap)));
 }
 function render() {
   const q = document.getElementById('search-box') ? document.getElementById('search-box').value.toLowerCase().trim() : '';
+  // Reihenfolge: TOP zuerst, dann die Quellen; verteilt reihum auf die Spalten-Stapel
   const parts = [ topColumnHTML(q) ];
   data.forEach(f=>{ const h = boxHTML(f,q); if(h) parts.push(h); });
   const N = colCount();
@@ -321,15 +326,17 @@ function render() {
   fitBoxes();
 }
 
-const customH = {};
-let autoH = 0;
+// Auto-Höhe: alle Kacheln passen ohne Scrollen auf einen Bildschirm.
+// Vom Nutzer gezogene Kacheln (customH) behalten ihre Höhe.
+const customH = {};   // src -> px (per Griff gezogen)
+let autoH = 0;        // zuletzt automatisch berechnete Höhe
 function fitBoxes(){
   const grid = document.getElementById('columns');
   if(!grid) return;
   const allCols = grid.querySelectorAll('.col');
   if(!allCols.length) return;
-  const N = grid.children.length || 1;
-  const rows = Math.ceil(allCols.length / N);
+  const N = grid.children.length || 1;           // Anzahl Spalten (.colset)
+  const rows = Math.ceil(allCols.length / N);     // höchste Spalte
   const gap = 10;
   const cs = getComputedStyle(grid);
   const avail = grid.clientHeight - parseFloat(cs.paddingTop||0) - parseFloat(cs.paddingBottom||0);
@@ -340,8 +347,10 @@ function fitBoxes(){
     col.style.height = ((key && customH[key]) || autoH) + 'px';
   });
 }
-window.addEventListener('resize', render);
+window.addEventListener('resize', render);   // bei Breitenänderung Spaltenzahl neu berechnen
 
+// Ziehgriff ▾ (unten mittig): nur diese Kachel in der Höhe ziehen.
+// ~zurück auf Normalhöhe → gemerkte Höhe wird gelöscht (= wieder Automatik).
 let dragCol = null, dragStartY = 0, dragStartH = 0;
 document.getElementById('columns').addEventListener('pointerdown', e=>{
   const grip = e.target.closest('.col-grip'); if(!grip) return;
@@ -361,11 +370,12 @@ window.addEventListener('pointerup', ()=>{
   const key = dragCol.getAttribute('data-src');
   const h = Math.round(dragCol.getBoundingClientRect().height);
   if(key){
-    if(Math.abs(h - autoH) <= 6) delete customH[key];
+    if(Math.abs(h - autoH) <= 6) delete customH[key];   // nahe Auto-Höhe → Automatik
     else customH[key] = h;
   }
   dragCol = null;
 });
+// Doppelklick auf den Kachel-Kopf: Kachel wieder auf Automatik
 document.getElementById('columns').addEventListener('dblclick', e=>{
   const head = e.target.closest('.col-head'); if(!head) return;
   const col = head.closest('.col'); if(!col) return;
@@ -406,12 +416,14 @@ async function loadFeed(feed) {
   render();
 }
 
+// Drossel: immer nur wenige Feeds gleichzeitig, sonst drosseln die Gratis-Proxys alles weg
 async function runPool(items, limit, worker){
   let i = 0;
   const run = async () => { while(i < items.length){ const idx = i++; await worker(items[idx]); } };
   await Promise.all(Array.from({length: Math.min(limit, items.length)}, run));
 }
 
+// Hintergrund-Quelle laden: nur Items sammeln (für TOP), kein eigenes Kästchen
 async function loadExtra(feed){
   try{
     let items = await fetchFeed(feed.url);
@@ -432,19 +444,19 @@ async function refreshAll() {
   await Promise.all([ runPool(data, 6, loadFeed), runPool(extra, 6, loadExtra) ]);
 }
 
-document.getElementById('columns').addEventListener('click', e=>{
-  const a = e.target.closest('a.item');
-  if(!a) return;
-  const sel = window.getSelection();
-  if(sel && !sel.isCollapsed && sel.toString().trim().length>0) e.preventDefault();
-});
-
+// Markieren ohne Öffnen: ist Text ausgewählt, zählt das Loslassen nicht als Link-Klick
+// Tastatur-Navigation: Pfeiltasten bewegen den Auswahl-Balken (←/→ Kachel, ↑/↓ Meldung), Enter öffnet
 let selCol = 0, selRow = 0, navActive = false;
-// Maus-Hover markiert die Meldung – danach steuert die Tastatur (↑/↓/←/→) von hier aus weiter
-document.getElementById('columns').addEventListener('mouseover', e=>{
+// 1. Klick markiert die Meldung (gelber Rahmen), 2. Klick auf dieselbe öffnet sie.
+// Ab der Markierung steuern die Pfeiltasten (↑/↓/←/→) weiter. Der Klick setzt den Fokus,
+// deshalb reagieren die Pfeiltasten danach zuverlässig – ganz ohne Reload.
+document.getElementById('columns').addEventListener('click', e=>{
   const a = e.target.closest('a.item'); if(!a) return;
-  const col = a.closest('.col'); if(!col) return;
-  const cs = navCols(); const ci = cs.indexOf(col); if(ci<0) return;
+  const sel = window.getSelection();
+  if(sel && !sel.isCollapsed && sel.toString().trim().length>0){ e.preventDefault(); return; }
+  if(a.classList.contains('sel')) return;            // 2. Klick -> Meldung öffnen
+  e.preventDefault();                                 // 1. Klick -> nur markieren
+  const cs = navCols(); const ci = cs.indexOf(a.closest('.col')); if(ci<0) return;
   const ri = navItems(ci).indexOf(a); if(ri<0) return;
   navActive = true; selCol = ci; selRow = ri; navApply(false);
 });
@@ -460,6 +472,7 @@ function navApply(scroll){
   const el = items[selRow];
   if(el){ el.classList.add('sel'); if(scroll) navScroll(el); }
 }
+// Auswahl paging-artig ins Sichtfeld holen
 function navScroll(el){
   const box = el.closest('.col-items'); if(!box) return;
   const items = [...box.querySelectorAll('a.item')];
@@ -502,6 +515,7 @@ window.addEventListener('keydown', e=>{
   navMove(dirs[e.key][0], dirs[e.key][1]);
 });
 
+// Nach Tab-/Seitenwechsel Tastatur wieder aktiv: Fokus in die Kacheln holen
 function navRefocus(){
   const cols=document.getElementById('columns');
   const sb=document.getElementById('search-box');
@@ -516,6 +530,7 @@ window.addEventListener('pageshow', navRefocus);
 refreshAll();
 setInterval(refreshAll, 120000);
 
+// Laufband-Tempo konstant halten (unabhängig von der Anzahl Quellen/Textlänge)
 function tuneTicker(){
   const tt=document.getElementById('ticker-txt');
   if(!tt) return;
@@ -532,6 +547,7 @@ function timeAgo(d) {
   if(m<1440) return `${Math.floor(m/60)} Std.`;
   return `${Math.floor(m/1440)}d`;
 }
+// Relevanz-Flag: Dringlichkeits-/Exklusiv-Wörter (EN + DE) → ganze Schlagzeile rot
 const URGENT = /(\bbreaking\b|\bjust in\b|\burgent\b|\bexclusive\b|\balert\b|\bconfirmed\b|\bdies\b|\bdead\b|\bdeath\b|\bgestorben\b|\btot\b|\beil\b|\bexklusiv\b)/i;
 function isUrgent(t){ return URGENT.test(t||''); }
 function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
