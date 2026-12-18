@@ -49,3 +49,142 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:42px;flex-
 .item-meta{font-family:var(--mono);font-size:0.52rem;color:var(--muted);margin-bottom:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 .item-handle{font-weight:600;color:var(--accent);}
 .item-time{color:var(--faint);}
+.item-rt{color:var(--faint);}
+.item-title{font-size:0.75rem;line-height:1.3;color:var(--ink);font-weight:500;white-space:pre-wrap;}
+.item:hover .item-title{color:#ffd24a;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡ NEWSDESK BREAKING · BLUESKY-TEST</div>
+  <div class="sep"></div>
+  <div id="clock">--:--:--</div>
+  <div class="sep"></div>
+  <div class="live">LIVE</div>
+  <div class="header-right">
+    <span id="load-status"></span>
+    <button class="btn" onclick="loadAll()">⟳ REFRESH</button>
+  </div>
+</header>
+
+<div class="wrap" id="wrap"></div>
+
+<script>
+// --- Zu testende Bluesky-Feeds (später einfach ergänzen) ---
+// uri entsteht aus dem Teilen-Link:  .../profile/<ACTOR>/feed/<RKEY>
+//   ->  at://<ACTOR>/app.bsky.feed.generator/<RKEY>
+const FEEDS = [
+  { name:'Breaking News 2.0', color:'#ff5666',
+    uri:'at://did:plc:xgp54utcqjos3iemsoe3mq5e/app.bsky.feed.generator/breakingnews2' },
+];
+
+const data = FEEDS.map(f=>({...f, items:[], status:'pending'}));
+
+setInterval(()=>{
+  const n=new Date(), p=x=>String(x).padStart(2,'0');
+  document.getElementById('clock').textContent=
+    `${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())} MEZ · `+
+    n.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'short'});
+},1000);
+
+// Blueskys öffentliche API (kein Login). Erst direkt, dann über dieselben Proxys wie die Speedboats.
+function apiURL(feedUri, limit){
+  return `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(feedUri)}&limit=${limit||40}`;
+}
+async function fetchJSON(url){
+  const tries = [
+    async()=>{ const r=await fetch(url,{signal:AbortSignal.timeout(12000)}); return r.ok? await r.text() : null; },
+    async()=>{ const r=await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,{signal:AbortSignal.timeout(14000)}); return r.ok? await r.text() : null; },
+    async()=>{ const r=await fetch(`https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(url)}`,{signal:AbortSignal.timeout(14000)}); return r.ok? await r.text() : null; },
+    async()=>{ const r=await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,{signal:AbortSignal.timeout(14000)}); if(!r.ok) return null; const j=await r.json(); return j&&j.contents? j.contents : null; },
+  ];
+  for(const t of tries){
+    try{ const txt = await t(); if(txt){ const j = JSON.parse(txt); if(j && (j.feed || j.error)) return j; } }catch(e){}
+  }
+  return null;
+}
+
+// Web-Link zu einem Post bauen: at://<did>/app.bsky.feed.post/<rkey>
+function postURL(post){
+  try{
+    const rkey = post.uri.split('/').pop();
+    const who  = (post.author && (post.author.handle || post.author.did)) || '';
+    return `https://bsky.app/profile/${who}/post/${rkey}`;
+  }catch(e){ return '#'; }
+}
+
+async function loadFeed(feed){
+  feed.status='loading'; render();
+  const j = await fetchJSON(apiURL(feed.uri, 40));
+  if(!j){ feed.status='fail'; feed.err='Keine Antwort (Netz/CORS).'; render(); return; }
+  if(j.error){ feed.status='fail'; feed.err=`${j.error}: ${j.message||''}`; render(); return; }
+  const list = Array.isArray(j.feed)? j.feed : [];
+  feed.items = list.map(entry=>{
+    const p = entry.post || {};
+    const rec = p.record || {};
+    const text = (rec.text||'').replace(/\s+\n/g,'\n').trim();
+    const raw = rec.createdAt ? new Date(rec.createdAt) : (p.indexedAt? new Date(p.indexedAt): null);
+    const date = (raw && !isNaN(raw.getTime())) ? raw : new Date();
+    const handle = (p.author && (p.author.handle||'')) || '';
+    const isRT = !!(entry.reason && (entry.reason.$type||'').includes('repost'));
+    return { text, date, handle, isRT, link:postURL(p) };
+  }).filter(i=>i.text.length>1);
+  feed.items.sort((a,b)=>b.date-a.date);
+  feed.status='ok';
+  render();
+}
+
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function timeAgo(d){
+  const m=Math.floor((Date.now()-d.getTime())/60000);
+  if(isNaN(m)||m<0) return '';
+  if(m<2) return 'eben';
+  if(m<60) return `${m} Min.`;
+  if(m<1440) return `${Math.floor(m/60)} Std.`;
+  return `${Math.floor(m/1440)}d`;
+}
+
+function itemHTML(i){
+  return `<a class="item" href="${i.link}" target="_blank" rel="noopener">
+    <div class="item-meta">
+      <span class="item-handle">@${esc(i.handle)}</span>
+      ${i.isRT?'<span class="item-rt">· RT</span>':''}
+      <span class="item-time">${timeAgo(i.date)}</span>
+    </div>
+    <div class="item-title">${esc(i.text)}</div>
+  </a>`;
+}
+function colHTML(f){
+  let body;
+  if(f.status==='ok'){
+    body = f.items.length ? f.items.map(itemHTML).join('') : `<div class="col-msg">– keine Posts –</div>`;
+  } else if(f.status==='fail'){
+    body = `<div class="col-msg">✖ Feed nicht lesbar\n${esc(f.err||'')}</div>`;
+  } else {
+    body = `<div class="col-msg">⟳ lädt…</div>`;
+  }
+  return `<div class="col">
+    <div class="col-head"><span class="src-dot" style="background:${f.color}"></span><span class="col-name">⚡ ${esc(f.name)}</span><span class="col-count">${f.status==='ok'?(f.items.length||''):''}</span></div>
+    <div class="col-items">${body}</div>
+  </div>`;
+}
+function render(){
+  document.getElementById('wrap').innerHTML = data.map(colHTML).join('');
+  const ok = data.filter(f=>f.status==='ok').length;
+  const bad = data.filter(f=>f.status==='fail').length;
+  document.getElementById('load-status').textContent =
+    `${ok} ok${bad?` · ${bad} Fehler`:''}`;
+}
+
+async function loadAll(){
+  data.forEach(f=>{f.items=[];f.status='pending';f.err='';});
+  render();
+  await Promise.all(data.map(loadFeed));
+}
+
+loadAll();
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>
