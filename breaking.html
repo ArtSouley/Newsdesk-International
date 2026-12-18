@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>NewsDesk Breaking · Bluesky-Test</title>
+<title>NewsDesk Speedboat Breaking</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -14,7 +14,7 @@
   --accent:#4a9eff;--urgent:#ff5666;--tick:#ffffff;
   --mono:'IBM Plex Mono',ui-monospace,monospace;
   --sans:'IBM Plex Sans',system-ui,sans-serif;
-  --boxh:calc(100vh - 72px);
+  --boxh:calc((100vh - 98px) / 2);
 }
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{height:100%;}
@@ -32,54 +32,101 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:42px;flex-
 .btn{font-family:var(--mono);font-size:0.58rem;padding:4px 11px;background:var(--panel2);border:1px solid var(--line2);color:var(--muted);cursor:pointer;border-radius:5px;transition:all .15s;}
 .btn:hover{border-color:var(--accent);color:var(--accent);}
 
-.wrap{flex:1;display:flex;gap:10px;padding:10px;overflow:auto;align-items:flex-start;min-height:0;}
-.col{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden;height:var(--boxh);width:420px;max-width:100%;}
+.ticker{display:flex;align-items:center;height:26px;background:var(--panel);border-bottom:1px solid var(--line);flex-shrink:0;}
+.ticker-left{display:flex;align-items:center;gap:7px;padding:0 12px;flex-shrink:0;}
+#search-box{font-family:var(--mono);font-size:0.6rem;padding:3px 9px;background:var(--panel2);border:1px solid var(--line2);color:var(--ink);border-radius:5px;width:200px;outline:none;}
+#search-box:focus{border-color:var(--accent);}
+#search-count{font-family:var(--mono);font-size:0.52rem;color:var(--faint);white-space:nowrap;}
+.ticker-lbl{font-family:var(--mono);font-size:0.52rem;font-weight:600;color:#fff;background:var(--urgent);padding:0 11px;height:100%;display:flex;align-items:center;letter-spacing:0.16em;}
+.ticker-track{flex:1;overflow:hidden;}
+.ticker-txt{display:inline-block;white-space:nowrap;font-family:var(--mono);font-size:0.7rem;color:var(--tick);animation:scroll 80s linear infinite;padding-left:100%;}
+.ticker-txt:hover{animation-play-state:paused;}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+
+.columns-wrap{flex:1;display:flex;gap:10px;padding:10px;overflow-y:auto;align-items:flex-start;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;}
+.columns-wrap::-webkit-scrollbar{width:6px;}
+.columns-wrap::-webkit-scrollbar-thumb{background:var(--line2);border-radius:3px;}
+.colset{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px;}
+.col{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden;min-height:120px;height:var(--boxh);flex:none;}
+.col-head{cursor:default;}
+.col-grip{flex-shrink:0;height:16px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;color:var(--faint);font-size:1rem;line-height:1;background:var(--panel);border-top:1px solid var(--line);user-select:none;-webkit-user-select:none;touch-action:none;}
+.col-grip:hover{color:var(--accent);background:var(--panel2);}
+.top-box .col-name{color:var(--urgent);}
 .col-head{padding:8px 12px;background:var(--panel2);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:0.6rem;font-weight:600;letter-spacing:0.14em;flex-shrink:0;display:flex;align-items:center;gap:8px;min-height:31px;}
+.col-name{flex:1;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .src-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
-.col-name{flex:1;color:var(--urgent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .col-count{color:var(--faint);font-weight:400;background:var(--bg);padding:1px 7px;border-radius:9px;}
 .col-items{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;}
 .col-items::-webkit-scrollbar{width:5px;}
 .col-items::-webkit-scrollbar-thumb{background:var(--line2);border-radius:3px;}
 .col-msg{padding:16px 12px;font-family:var(--mono);font-size:0.58rem;color:var(--faint);text-align:center;white-space:pre-wrap;}
 
-.item{display:block;text-decoration:none;position:relative;padding:7px 10px 7px 15px;border-bottom:1px solid var(--line);transition:background .12s;}
-.item::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:3px;border-radius:2px;background:var(--barc,var(--urgent));}
+.item{display:block;text-decoration:none;position:relative;padding:6px 10px 6px 15px;border-bottom:1px solid var(--line);transition:background .12s;-webkit-user-select:text;user-select:text;}
+.item::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:3px;border-radius:2px;background:var(--barc,var(--faint));}
 .item:hover{background:var(--panel2);}
 .item-meta{font-family:var(--mono);font-size:0.52rem;color:var(--muted);margin-bottom:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
-.item-handle{font-weight:600;color:var(--accent);}
+.item-src{font-weight:600;color:var(--srcc,var(--accent));}
 .item-time{color:var(--faint);}
 .item-rt{color:var(--faint);}
-.item-title{font-size:0.75rem;line-height:1.3;color:var(--ink);font-weight:500;white-space:pre-wrap;}
+.item-title{font-size:0.72rem;line-height:1.28;color:var(--ink);font-weight:500;white-space:pre-wrap;}
 .item:hover .item-title{color:#ffd24a;}
+.item.sel{background:var(--panel2);box-shadow:inset 0 0 0 2px #ffd24a;border-radius:4px;}
+
+.badge{display:inline-block;background:var(--urgent);color:#fff;font-weight:600;padding:1px 6px;border-radius:9px;font-size:0.56rem;font-family:var(--mono);}
+
+@media(max-width:760px){
+  .columns-wrap{flex-direction:column;}
+}
 </style>
 </head>
 <body>
 
 <header>
-  <div class="logo">⚡ NEWSDESK BREAKING · BLUESKY-TEST</div>
+  <div class="logo">⚡ NEWSDESK SPEEDBOAT BREAKING</div>
   <div class="sep"></div>
   <div id="clock">--:--:--</div>
   <div class="sep"></div>
   <div class="live">LIVE</div>
   <div class="header-right">
     <span id="load-status"></span>
-    <button class="btn" onclick="loadAll()">⟳ REFRESH</button>
+    <button class="btn" onclick="refreshAll()">⟳ REFRESH</button>
   </div>
 </header>
 
-<div class="wrap" id="wrap"></div>
+<div class="ticker">
+  <div class="ticker-left">
+    <input type="text" id="search-box" placeholder="Suche… (Text oder @Account)" oninput="render()">
+    <span id="search-count"></span>
+  </div>
+  <div class="ticker-lbl">BREAKING</div>
+  <div class="ticker-track"><span class="ticker-txt" id="ticker-txt">Lädt…</span></div>
+</div>
+<div class="columns-wrap" id="columns"></div>
 
 <script>
-// --- Zu testende Bluesky-Feeds (später einfach ergänzen) ---
-// uri entsteht aus dem Teilen-Link:  .../profile/<ACTOR>/feed/<RKEY>
-//   ->  at://<ACTOR>/app.bsky.feed.generator/<RKEY>
+// === Bluesky-Breaking-Feeds ===
+// Jede Kachel = ein Bluesky-Feed (öffentliche API, kein Login).
+// actor darf eine DID (did:plc:…) ODER ein Handle (name.bsky.social) sein – Handles löse ich automatisch auf.
+// rkey ist der Teil hinter /feed/ im Teilen-Link (Groß-/Kleinschreibung genau übernehmen!).
+// note = echter Name/Account, erscheint als Tooltip auf dem Kachel-Kopf.
 const FEEDS = [
-  { name:'Breaking News 2.0', color:'#ff5666',
-    uri:'at://did:plc:xgp54utcqjos3iemsoe3mq5e/app.bsky.feed.generator/breakingnews2' },
+  { n:1, color:'#ff5666', actor:'did:plc:xgp54utcqjos3iemsoe3mq5e', rkey:'breakingnews2',       note:'Breaking News 2.0' },
+  { n:2, color:'#38bdf8', actor:'did:plc:3jo4rznkvry3yldohbuloenc', rkey:'global-breaking-news', note:'Global Breaking News' },
+  { n:3, color:'#a3e635', actor:'did:plc:knn7z7yiwth6s2x54kdf3iaa', rkey:'aaacthc3n74vo',        note:'Feed #3 (sf44)' },
+  { n:4, color:'#f472b6', actor:'did:plc:mszs6sub5ubs5bvk3momex6d', rkey:'aaancxel3o5ai',        note:'Feed #4' },
+  { n:5, color:'#fbbf24', actor:'cincyblog.bsky.social',            rkey:'aaadba22xjmeg',        note:'cincyblog' },
+  { n:6, color:'#a78bfa', actor:'ryandaman32.bsky.social',          rkey:'breakingnews-feed',    note:'ryandaman32' },
+  { n:7, color:'#34d399', actor:'asna.bsky.social',                 rkey:'aaaghrlpoi6bm',        note:'asna' },
+  { n:8, color:'#fb923c', actor:'fightingliberal.bsky.social',      rkey:'Breaking-News',        note:'fightingliberal' },
 ];
 
-const data = FEEDS.map(f=>({...f, items:[], status:'pending'}));
+// TOP-BREAKING: Story zählt, wenn sie bei mindestens so vielen VERSCHIEDENEN Accounts aufschlägt …
+const TOP_MIN_SOURCES = 2;
+// … und nicht älter ist als so viele Stunden.
+const TOP_WINDOW_H = 2;
+
+const data = FEEDS.map(f=>({...f, name:`Breaking #${f.n}`, items:[], status:'pending'}));
+let loadedCount = 0;
 
 setInterval(()=>{
   const n=new Date(), p=x=>String(x).padStart(2,'0');
@@ -88,10 +135,7 @@ setInterval(()=>{
     n.toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'short'});
 },1000);
 
-// Blueskys öffentliche API (kein Login). Erst direkt, dann über dieselben Proxys wie die Speedboats.
-function apiURL(feedUri, limit){
-  return `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(feedUri)}&limit=${limit||40}`;
-}
+// --- Netz: erst direkt zu Bluesky, dann über dieselben Proxys wie die Speedboats ---
 async function fetchJSON(url){
   const tries = [
     async()=>{ const r=await fetch(url,{signal:AbortSignal.timeout(12000)}); return r.ok? await r.text() : null; },
@@ -100,12 +144,26 @@ async function fetchJSON(url){
     async()=>{ const r=await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,{signal:AbortSignal.timeout(14000)}); if(!r.ok) return null; const j=await r.json(); return j&&j.contents? j.contents : null; },
   ];
   for(const t of tries){
-    try{ const txt = await t(); if(txt){ const j = JSON.parse(txt); if(j && (j.feed || j.error)) return j; } }catch(e){}
+    try{ const txt = await t(); if(txt){ const j = JSON.parse(txt); if(j && typeof j==='object') return j; } }catch(e){}
   }
   return null;
 }
 
-// Web-Link zu einem Post bauen: at://<did>/app.bsky.feed.post/<rkey>
+// Handle -> DID (einmal je Handle, danach gecacht)
+const didCache = {};
+async function resolveActor(actor){
+  if(!actor) return null;
+  if(actor.indexOf('did:')===0) return actor;
+  if(didCache[actor]) return didCache[actor];
+  const j = await fetchJSON(`https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=${encodeURIComponent(actor)}`);
+  const did = j && j.did ? j.did : null;
+  if(did) didCache[actor] = did;
+  return did;
+}
+function feedURI(did, rkey){ return `at://${did}/app.bsky.feed.generator/${rkey}`; }
+function getFeedURL(uri){ return `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(uri)}&limit=40`; }
+
+// Web-Link zu einem Post
 function postURL(post){
   try{
     const rkey = post.uri.split('/').pop();
@@ -114,77 +172,322 @@ function postURL(post){
   }catch(e){ return '#'; }
 }
 
-async function loadFeed(feed){
-  feed.status='loading'; render();
-  const j = await fetchJSON(apiURL(feed.uri, 40));
-  if(!j){ feed.status='fail'; feed.err='Keine Antwort (Netz/CORS).'; render(); return; }
-  if(j.error){ feed.status='fail'; feed.err=`${j.error}: ${j.message||''}`; render(); return; }
+// JSON-Antwort -> Meldungsliste
+function parsePosts(j){
   const list = Array.isArray(j.feed)? j.feed : [];
-  feed.items = list.map(entry=>{
+  const out = list.map(entry=>{
     const p = entry.post || {};
     const rec = p.record || {};
-    const text = (rec.text||'').replace(/\s+\n/g,'\n').trim();
+    const text = (rec.text||'').replace(/\s+\n/g,'\n').replace(/[ \t]+/g,' ').trim();
     const raw = rec.createdAt ? new Date(rec.createdAt) : (p.indexedAt? new Date(p.indexedAt): null);
     const date = (raw && !isNaN(raw.getTime())) ? raw : new Date();
     const handle = (p.author && (p.author.handle||'')) || '';
-    const isRT = !!(entry.reason && (entry.reason.$type||'').includes('repost'));
-    return { text, date, handle, isRT, link:postURL(p) };
-  }).filter(i=>i.text.length>1);
-  feed.items.sort((a,b)=>b.date-a.date);
-  feed.status='ok';
+    const isRT = !!(entry.reason && (entry.reason.$type||'').indexOf('repost')>=0);
+    return { title:text, link:postURL(p), date, src:handle, isRT, uri:p.uri||'' };
+  }).filter(i=>i.title.length>1);
+  return out;
+}
+
+// === TOP-BREAKING: gleiche Story über mehrere Accounts bündeln ===
+const STOP = new Set(['about','after','again','could','would','should','their','there','these','those','which','while','where','being','first','still','three','under','since','other','against','among','because','before','during','people','breaking','news','update','updates','latest','watch','video','photos','report','reports','follow','story','developing','just','live',
+'einen','gegen','nicht','werden','haben','wegen','immer','schon','wieder','sollte','koennte','wurde','worden','diese','dieser','einem','einer','durch','zwischen','mehr','sein']);
+function sigWords(t){
+  return (t||'').toLowerCase()
+    .replace(/https?:\/\/\S+/g,' ')
+    .replace(/[^a-zäöüßàâçéèêëîïôûùüÿñæœ0-9\s]/g,' ')
+    .split(/\s+/).filter(w=>w.length>=5 && !STOP.has(w));
+}
+function topClusters(){
+  const all=[];
+  data.forEach(f=>{ if(f.status==='ok') f.items.forEach(i=>all.push({title:i.title,link:i.link,date:i.date,src:i.src,words:sigWords(i.title)})); });
+  all.sort((a,b)=>b.date-a.date);
+  const clusters=[];
+  for(const it of all){
+    if(it.words.length<2) continue;
+    let best=null,bestShared=0;
+    for(const c of clusters){
+      let shared=0; for(const w of it.words) if(c.wordset.has(w)) shared++;
+      if(shared>bestShared){ bestShared=shared; best=c; }
+    }
+    if(best && bestShared>=2){
+      best.sources.add(it.src);
+      it.words.forEach(w=>best.wordset.add(w));
+    } else {
+      clusters.push({title:it.title,link:it.link,date:it.date,src:it.src,sources:new Set([it.src]),wordset:new Set(it.words)});
+    }
+  }
+  const now = Date.now();
+  const ageH = c => Math.max(0,(now - c.date.getTime())/3600000);
+  const hot  = c => c.sources.size / Math.pow(ageH(c) + 1.5, 1.8);
+  return clusters.filter(c=>c.sources.size>=TOP_MIN_SOURCES && ageH(c) <= TOP_WINDOW_H).sort((a,b)=> hot(b)-hot(a));
+}
+function topColumnHTML(q){
+  let cl = topClusters();
+  if(q) cl = cl.filter(c=>c.title.toLowerCase().includes(q) || [...c.sources].some(s=>s.toLowerCase().includes(q)));
+  const body = cl.length ? cl.map(c=>{
+    const n=c.sources.size, full=[...c.sources].map(s=>'@'+s).join(', ');
+    return `<a class="item" href="${c.link}" target="_blank" rel="noopener" draggable="false" style="--barc:var(--urgent)">
+      <div class="item-meta"><span class="badge" title="${esc(full)}">×${n}</span><span class="item-time">${timeAgo(c.date)}</span></div>
+      <div class="item-title">${esc(c.title)}</div></a>`;
+  }).join('') : `<div class="col-msg">Noch keine Story bei ≥${TOP_MIN_SOURCES} Accounts</div>`;
+  return `<div class="col box top-box" data-src="__TOP__" style="${customH['__TOP__']?`height:${customH['__TOP__']}px`:''}">
+    <div class="col-head"><span class="src-dot" style="background:var(--urgent)"></span><span class="col-name">▲ TOP-BREAKING</span><span class="col-count">${cl.length||''}</span></div>
+    <div class="col-items">${body}</div>
+    <div class="col-grip" title="Höhe ziehen">▾</div>
+  </div>`;
+}
+
+// === Eine Kachel je Feed ===
+function boxItem(i, color){
+  return `<a class="item" href="${i.link}" target="_blank" rel="noopener" draggable="false" style="--barc:${color}">
+    <div class="item-meta"><span class="item-src">@${esc(i.src)}</span>${i.isRT?'<span class="item-rt">· RT</span>':''}<span class="item-time">${timeAgo(i.date)}</span></div>
+    <div class="item-title">${esc(i.title)}</div>
+  </a>`;
+}
+function boxHTML(feed, q){
+  let items = feed.status==='ok' ? feed.items : [];
+  const noteHit = ((feed.note||'')+' '+feed.name).toLowerCase().includes(q);
+  if(q) items = items.filter(i=>i.title.toLowerCase().includes(q) || i.src.toLowerCase().includes(q) || noteHit);
+  if(q && !items.length) return '';
+  const color = feed.color || 'var(--faint)';
+  let body;
+  if(items.length){ body = items.map(i=>boxItem(i,color)).join(''); }
+  else if(feed.status==='loading'||feed.status==='pending'){ body = `<div class="col-msg">⟳ lädt…</div>`; }
+  else if(feed.status==='fail'){ body = `<div class="col-msg">✖ nicht lesbar\n${esc(feed.err||'')}</div>`; }
+  else { body = `<div class="col-msg">–</div>`; }
+  return `<div class="col box" data-src="${esc(feed.name)}" style="${customH[feed.name]?`height:${customH[feed.name]}px`:''}">
+    <div class="col-head" title="${esc(feed.note||'')}"><span class="src-dot" style="background:${color}"></span><span class="col-name" style="color:${color}">⚡ ${esc(feed.name)}</span><span class="col-count">${items.length||''}</span></div>
+    <div class="col-items">${body}</div>
+    <div class="col-grip" title="Höhe ziehen">▾</div>
+  </div>`;
+}
+
+function colCount(){
+  const grid = document.getElementById('columns');
+  const w = (grid ? grid.clientWidth : window.innerWidth) - 20;
+  const min = 250, gap = 10;
+  return Math.max(1, Math.floor((w + gap) / (min + gap)));
+}
+function render() {
+  const q = document.getElementById('search-box') ? document.getElementById('search-box').value.toLowerCase().trim() : '';
+  const parts = [ topColumnHTML(q) ];
+  data.forEach(f=>{ const h = boxHTML(f,q); if(h) parts.push(h); });
+  const N = colCount();
+  const cols = Array.from({length:N}, ()=>[]);
+  parts.forEach((html,k)=> cols[k % N].push(html));
+  document.getElementById('columns').innerHTML =
+    cols.map(c=>`<div class="colset">${c.join('')}</div>`).join('');
+  const sc = document.getElementById('search-count');
+  if(sc){
+    if(q){
+      let total=0;
+      data.forEach(f=>{ if(f.status==='ok'){ const nh=((f.note||'')+' '+f.name).toLowerCase().includes(q); total += f.items.filter(i=>i.title.toLowerCase().includes(q)||i.src.toLowerCase().includes(q)||nh).length; } });
+      sc.textContent = `${total} Treffer`;
+    } else sc.textContent = '';
+  }
+  navApply(false);
+  fitBoxes();
+}
+
+// --- Auto-Höhe + Ziehgriffe (wie bei den Speedboats) ---
+const customH = {};
+let autoH = 0;
+function fitBoxes(){
+  const grid = document.getElementById('columns');
+  if(!grid) return;
+  const allCols = grid.querySelectorAll('.col');
+  if(!allCols.length) return;
+  const N = grid.children.length || 1;
+  const rows = Math.ceil(allCols.length / N);
+  const gap = 10;
+  const cs = getComputedStyle(grid);
+  const avail = grid.clientHeight - parseFloat(cs.paddingTop||0) - parseFloat(cs.paddingBottom||0);
+  if(avail <= 0) return;
+  autoH = Math.max(120, Math.floor((avail - (rows-1)*gap) / rows));
+  allCols.forEach(col=>{
+    const key = col.getAttribute('data-src');
+    col.style.height = ((key && customH[key]) || autoH) + 'px';
+  });
+}
+window.addEventListener('resize', render);
+
+let dragCol = null, dragStartY = 0, dragStartH = 0;
+document.getElementById('columns').addEventListener('pointerdown', e=>{
+  const grip = e.target.closest('.col-grip'); if(!grip) return;
+  dragCol = grip.closest('.col'); if(!dragCol) return;
+  dragStartY = e.clientY;
+  dragStartH = dragCol.getBoundingClientRect().height;
+  try{ grip.setPointerCapture(e.pointerId); }catch(_){}
+  e.preventDefault();
+});
+window.addEventListener('pointermove', e=>{
+  if(!dragCol) return;
+  const h = Math.max(120, Math.round(dragStartH + (e.clientY - dragStartY)));
+  dragCol.style.height = h + 'px';
+});
+window.addEventListener('pointerup', ()=>{
+  if(!dragCol) return;
+  const key = dragCol.getAttribute('data-src');
+  const h = Math.round(dragCol.getBoundingClientRect().height);
+  if(key){
+    if(Math.abs(h - autoH) <= 6) delete customH[key];
+    else customH[key] = h;
+  }
+  dragCol = null;
+});
+document.getElementById('columns').addEventListener('dblclick', e=>{
+  const head = e.target.closest('.col-head'); if(!head) return;
+  const col = head.closest('.col'); if(!col) return;
+  const key = col.getAttribute('data-src'); if(!key) return;
+  delete customH[key];
+  col.style.height = autoH + 'px';
+});
+
+async function loadFeed(feed){
+  feed.status='loading'; feed.err=''; render();
+  try{
+    const did = await resolveActor(feed.actor);
+    if(!did){ throw new Error('Account/Handle nicht auflösbar'); }
+    const j = await fetchJSON(getFeedURL(feedURI(did, feed.rkey)));
+    if(!j){ throw new Error('keine Antwort (Netz/Proxy)'); }
+    if(j.error){ throw new Error(`${j.error}: ${j.message||''}`); }
+    let items = parsePosts(j);
+    // In der Kachel entdoppeln: gleicher Post (URI) oder identischer Text nur einmal
+    const seen = new Set();
+    items = items.filter(i=>{
+      const k = (i.uri||'') + '|' + i.title.toLowerCase().slice(0,80);
+      if(seen.has(k)) return false; seen.add(k); return true;
+    });
+    items.sort((a,b)=>b.date-a.date);
+    feed.items = items.slice(0,40);
+    feed.status = 'ok';
+  }catch(e){
+    feed.status='fail'; feed.err = (e && e.message) ? e.message : 'Fehler';
+  }
+  loadedCount++;
+  const ok = data.filter(f=>f.status==='ok').length;
+  const failed = data.filter(f=>f.status==='fail').map(f=>f.name);
+  document.getElementById('load-status').textContent =
+    loadedCount < data.length ? `${loadedCount}/${data.length}…`
+      : `✓ ${ok} von ${data.length}` + (failed.length ? ` · Fehler: ${failed.join(', ')}` : ' aktiv');
+  const latest = data.filter(f=>f.status==='ok'&&f.items[0]).map(f=>`[${f.name}] ${f.items[0].title}`);
+  if (latest.length) { document.getElementById('ticker-txt').textContent = latest.join('   //   '); tuneTicker(); }
   render();
 }
 
-function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+async function runPool(items, limit, worker){
+  let i = 0;
+  const run = async () => { while(i < items.length){ const idx = i++; await worker(items[idx]); } };
+  await Promise.all(Array.from({length: Math.min(limit, items.length)}, run));
+}
+
+async function refreshAll(){
+  Object.keys(customH).forEach(k=>delete customH[k]);
+  loadedCount = 0;
+  data.forEach(f=>{f.items=[];f.status='pending';f.err='';});
+  document.getElementById('load-status').textContent = 'lädt…';
+  render();
+  await runPool(data, 5, loadFeed);
+}
+
+// === Markieren per Klick + Tastatur-Navigation (identisch zu den anderen Dashboards) ===
+let selCol = 0, selRow = 0, navActive = false;
+// 1. Klick markiert die Meldung (gelber Rahmen), 2. Klick auf dieselbe öffnet sie.
+// Ab der Markierung steuern die Pfeiltasten (↑/↓/←/→) weiter. Der Klick setzt den Fokus,
+// deshalb reagieren die Pfeiltasten danach zuverlässig – ganz ohne Reload.
+document.getElementById('columns').addEventListener('click', e=>{
+  const a = e.target.closest('a.item'); if(!a) return;
+  const sel = window.getSelection();
+  if(sel && !sel.isCollapsed && sel.toString().trim().length>0){ e.preventDefault(); return; }
+  if(a.classList.contains('sel')) return;            // 2. Klick -> Meldung öffnen
+  e.preventDefault();                                 // 1. Klick -> nur markieren
+  const cs = navCols(); const ci = cs.indexOf(a.closest('.col')); if(ci<0) return;
+  const ri = navItems(ci).indexOf(a); if(ri<0) return;
+  navActive = true; selCol = ci; selRow = ri; navApply(false);
+});
+function navCols(){ return [...document.querySelectorAll('#columns .col')]; }
+function navItems(ci){ const c = navCols()[ci]; return c ? [...c.querySelectorAll('a.item')] : []; }
+function navApply(scroll){
+  document.querySelectorAll('a.item.sel').forEach(e=>e.classList.remove('sel'));
+  if(!navActive) return;
+  const cs = navCols(); if(!cs.length) return;
+  selCol = Math.max(0, Math.min(selCol, cs.length-1));
+  const items = navItems(selCol); if(!items.length) return;
+  selRow = Math.max(0, Math.min(selRow, items.length-1));
+  const el = items[selRow];
+  if(el){ el.classList.add('sel'); if(scroll) navScroll(el); }
+}
+function navScroll(el){
+  const box = el.closest('.col-items'); if(!box) return;
+  const items = [...box.querySelectorAll('a.item')];
+  if(items[0]===el){ box.scrollTop=0; return; }
+  const er = el.getBoundingClientRect(), br = box.getBoundingClientRect();
+  if(er.bottom > br.bottom){ box.scrollTop += (er.top - br.top) - 6; }
+  else if(er.top < br.top){ box.scrollTop += (er.bottom - br.bottom) + 6; }
+  el.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function navMove(dCol, dRow){
+  const cs = navCols(); if(!cs.length) return;
+  if(dCol){
+    let nc = selCol;
+    for(let k=0;k<cs.length;k++){ nc=(nc+dCol+cs.length)%cs.length; if(navItems(nc).length){ selCol=nc; break; } }
+    selRow = Math.min(selRow, Math.max(0, navItems(selCol).length-1));
+  }
+  if(dRow){ const len=navItems(selCol).length; if(len) selRow=(selRow+dRow+len)%len; }
+  navApply(true);
+}
+window.addEventListener('keydown', e=>{
+  const sb=document.getElementById('search-box');
+  const tag=(e.target.tagName||'').toLowerCase();
+  if((tag==='input'||tag==='textarea') && !(e.target===sb && sb && sb.value==='')) return;
+  if(e.key==='Enter'){
+    if(!navActive) return;
+    const el=navItems(selCol)[selRow];
+    if(el){ e.preventDefault(); window.open(el.href,'_blank','noopener'); }
+    return;
+  }
+  const dirs={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowUp:[0,-1]};
+  if(!(e.key in dirs)) return;
+  e.preventDefault();
+  if(!navActive){
+    navActive=true;
+    const cs=navCols(); selCol=0; selRow=0;
+    for(let i=0;i<cs.length;i++){ if(navItems(i).length){ selCol=i; break; } }
+    navApply(true);
+    return;
+  }
+  navMove(dirs[e.key][0], dirs[e.key][1]);
+});
+function navRefocus(){
+  const cols=document.getElementById('columns');
+  const sb=document.getElementById('search-box');
+  if(sb && document.activeElement===sb) sb.blur();
+  if(cols){ cols.tabIndex=-1; cols.style.outline='none'; try{ cols.focus({preventScroll:true}); }catch(e){ try{ cols.focus(); }catch(_){} } }
+  if(navActive) navApply(false);
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ navRefocus(); setTimeout(navRefocus,80); } });
+window.addEventListener('focus', ()=>{ navRefocus(); setTimeout(navRefocus,80); });
+window.addEventListener('pageshow', navRefocus);
+
+refreshAll();
+setInterval(refreshAll, 60000);
+
+function tuneTicker(){
+  const tt=document.getElementById('ticker-txt');
+  if(!tt) return;
+  const w = tt.scrollWidth || 1600;
+  tt.style.animationDuration = Math.max(60, Math.round(w/100)) + 's';
+}
 function timeAgo(d){
-  const m=Math.floor((Date.now()-d.getTime())/60000);
+  if(!d || !(d instanceof Date) || isNaN(d.getTime())) return '';
+  const m = Math.floor((Date.now() - d.getTime())/60000);
   if(isNaN(m)||m<0) return '';
-  if(m<2) return 'eben';
-  if(m<60) return `${m} Min.`;
+  if(m<2)    return 'eben';
+  if(m<60)   return `${m} Min.`;
   if(m<1440) return `${Math.floor(m/60)} Std.`;
   return `${Math.floor(m/1440)}d`;
 }
-
-function itemHTML(i){
-  return `<a class="item" href="${i.link}" target="_blank" rel="noopener">
-    <div class="item-meta">
-      <span class="item-handle">@${esc(i.handle)}</span>
-      ${i.isRT?'<span class="item-rt">· RT</span>':''}
-      <span class="item-time">${timeAgo(i.date)}</span>
-    </div>
-    <div class="item-title">${esc(i.text)}</div>
-  </a>`;
-}
-function colHTML(f){
-  let body;
-  if(f.status==='ok'){
-    body = f.items.length ? f.items.map(itemHTML).join('') : `<div class="col-msg">– keine Posts –</div>`;
-  } else if(f.status==='fail'){
-    body = `<div class="col-msg">✖ Feed nicht lesbar\n${esc(f.err||'')}</div>`;
-  } else {
-    body = `<div class="col-msg">⟳ lädt…</div>`;
-  }
-  return `<div class="col">
-    <div class="col-head"><span class="src-dot" style="background:${f.color}"></span><span class="col-name">⚡ ${esc(f.name)}</span><span class="col-count">${f.status==='ok'?(f.items.length||''):''}</span></div>
-    <div class="col-items">${body}</div>
-  </div>`;
-}
-function render(){
-  document.getElementById('wrap').innerHTML = data.map(colHTML).join('');
-  const ok = data.filter(f=>f.status==='ok').length;
-  const bad = data.filter(f=>f.status==='fail').length;
-  document.getElementById('load-status').textContent =
-    `${ok} ok${bad?` · ${bad} Fehler`:''}`;
-}
-
-async function loadAll(){
-  data.forEach(f=>{f.items=[];f.status='pending';f.err='';});
-  render();
-  await Promise.all(data.map(loadFeed));
-}
-
-loadAll();
-setInterval(loadAll, 60000);
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 </script>
 </body>
 </html>
