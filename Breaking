@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NewsDesk Breaking · Bluesky-Test</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0d1117;--panel:#151b23;--panel2:#1b232d;
+  --ink:#e7eef6;--muted:#93a3b2;--faint:#5f6d7a;
+  --line:#222c37;--line2:#2c3742;
+  --accent:#4a9eff;--urgent:#ff5666;--tick:#ffffff;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --sans:'IBM Plex Sans',system-ui,sans-serif;
+  --boxh:calc(100vh - 72px);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);display:flex;flex-direction:column;overflow:hidden;}
+
+header{display:flex;align-items:center;gap:12px;padding:0 14px;height:42px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--line2);}
+.logo{font-family:var(--mono);font-weight:600;font-size:0.72rem;letter-spacing:0.22em;color:var(--urgent);}
+.sep{width:1px;height:16px;background:var(--line2);}
+#clock{font-family:var(--mono);font-size:0.72rem;color:var(--muted);font-variant-numeric:tabular-nums;}
+.live{font-family:var(--mono);font-size:0.56rem;color:var(--urgent);letter-spacing:0.18em;display:flex;align-items:center;gap:5px;}
+.live::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--urgent);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.header-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+#load-status{font-family:var(--mono);font-size:0.6rem;color:var(--muted);white-space:nowrap;}
+.btn{font-family:var(--mono);font-size:0.58rem;padding:4px 11px;background:var(--panel2);border:1px solid var(--line2);color:var(--muted);cursor:pointer;border-radius:5px;transition:all .15s;}
+.btn:hover{border-color:var(--accent);color:var(--accent);}
+
+.wrap{flex:1;display:flex;gap:10px;padding:10px;overflow:auto;align-items:flex-start;min-height:0;}
+.col{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden;height:var(--boxh);width:420px;max-width:100%;}
+.col-head{padding:8px 12px;background:var(--panel2);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:0.6rem;font-weight:600;letter-spacing:0.14em;flex-shrink:0;display:flex;align-items:center;gap:8px;min-height:31px;}
+.src-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.col-name{flex:1;color:var(--urgent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.col-count{color:var(--faint);font-weight:400;background:var(--bg);padding:1px 7px;border-radius:9px;}
+.col-items{flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;}
+.col-items::-webkit-scrollbar{width:5px;}
+.col-items::-webkit-scrollbar-thumb{background:var(--line2);border-radius:3px;}
+.col-msg{padding:16px 12px;font-family:var(--mono);font-size:0.58rem;color:var(--faint);text-align:center;white-space:pre-wrap;}
+
+.item{display:block;text-decoration:none;position:relative;padding:7px 10px 7px 15px;border-bottom:1px solid var(--line);transition:background .12s;}
+.item::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:3px;border-radius:2px;background:var(--barc,var(--urgent));}
+.item:hover{background:var(--panel2);}
+.item-meta{font-family:var(--mono);font-size:0.52rem;color:var(--muted);margin-bottom:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.item-handle{font-weight:600;color:var(--accent);}
+.item-time{color:var(--faint);}
