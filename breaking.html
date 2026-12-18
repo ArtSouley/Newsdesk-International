@@ -14,7 +14,6 @@
   --accent:#4a9eff;--urgent:#ff5666;--tick:#ffffff;
   --mono:'IBM Plex Mono',ui-monospace,monospace;
   --sans:'IBM Plex Sans',system-ui,sans-serif;
-  --boxh:calc((100vh - 98px) / 2);
 }
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{height:100%;}
@@ -43,16 +42,13 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:42px;flex-
 .ticker-txt:hover{animation-play-state:paused;}
 @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
 
-.columns-wrap{flex:1;display:flex;gap:10px;padding:10px;overflow-y:auto;align-items:flex-start;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;}
-.columns-wrap::-webkit-scrollbar{width:6px;}
-.columns-wrap::-webkit-scrollbar-thumb{background:var(--line2);border-radius:3px;}
-.colset{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px;}
-.col{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden;min-height:120px;height:var(--boxh);flex:none;}
-.col-head{cursor:default;}
-.col-grip{flex-shrink:0;height:16px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;color:var(--faint);font-size:1rem;line-height:1;background:var(--panel);border-top:1px solid var(--line);user-select:none;-webkit-user-select:none;touch-action:none;}
-.col-grip:hover{color:var(--accent);background:var(--panel2);}
-.top-box .col-name{color:var(--urgent);}
-.col-head{padding:8px 12px;background:var(--panel2);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:0.6rem;font-weight:600;letter-spacing:0.14em;flex-shrink:0;display:flex;align-items:center;gap:8px;min-height:31px;}
+/* Alle Feeds als Spalten NEBENEINANDER in einer Reihe (TweetDeck-Stil), volle Höhe.
+   Passen sie nicht auf den Bildschirm, wird horizontal gescrollt. */
+.columns-wrap{flex:1;display:flex;flex-direction:row;gap:8px;padding:8px;overflow-x:auto;overflow-y:hidden;align-items:stretch;min-height:0;scrollbar-width:thin;scrollbar-color:var(--line2) transparent;}
+.columns-wrap::-webkit-scrollbar{height:8px;}
+.columns-wrap::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px;}
+.col{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden;flex:1 1 0;min-width:180px;height:100%;}
+.col-head{padding:8px 12px;background:var(--panel2);border-bottom:1px solid var(--line);font-family:var(--mono);font-size:0.6rem;font-weight:600;letter-spacing:0.12em;flex-shrink:0;display:flex;align-items:center;gap:8px;min-height:31px;}
 .col-name{flex:1;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .src-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
 .col-count{color:var(--faint);font-weight:400;background:var(--bg);padding:1px 7px;border-radius:9px;}
@@ -65,18 +61,12 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:42px;flex-
 .item::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:3px;border-radius:2px;background:var(--barc,var(--faint));}
 .item:hover{background:var(--panel2);}
 .item-meta{font-family:var(--mono);font-size:0.52rem;color:var(--muted);margin-bottom:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
-.item-src{font-weight:600;color:var(--srcc,var(--accent));}
+.item-src{font-weight:600;color:var(--accent);}
 .item-time{color:var(--faint);}
 .item-rt{color:var(--faint);}
 .item-title{font-size:0.72rem;line-height:1.28;color:var(--ink);font-weight:500;white-space:pre-wrap;}
 .item:hover .item-title{color:#ffd24a;}
 .item.sel{background:var(--panel2);box-shadow:inset 0 0 0 2px #ffd24a;border-radius:4px;}
-
-.badge{display:inline-block;background:var(--urgent);color:#fff;font-weight:600;padding:1px 6px;border-radius:9px;font-size:0.56rem;font-family:var(--mono);}
-
-@media(max-width:760px){
-  .columns-wrap{flex-direction:column;}
-}
 </style>
 </head>
 <body>
@@ -104,26 +94,22 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:42px;flex-
 <div class="columns-wrap" id="columns"></div>
 
 <script>
-// === Bluesky-Breaking-Feeds ===
-// Jede Kachel = ein Bluesky-Feed (öffentliche API, kein Login).
-// actor darf eine DID (did:plc:…) ODER ein Handle (name.bsky.social) sein – Handles löse ich automatisch auf.
-// rkey ist der Teil hinter /feed/ im Teilen-Link (Groß-/Kleinschreibung genau übernehmen!).
-// note = echter Name/Account, erscheint als Tooltip auf dem Kachel-Kopf.
+// === Bluesky-Breaking-Quellen ===
+// kind:'feed'  -> kuratierter Feed (braucht rkey, Teil hinter /feed/ ; Groß-/Kleinschreibung genau!)
+// kind:'author'-> die eigenen Posts eines Profils (nur der Account, kein rkey)
+// actor darf DID (did:plc:…) oder Handle (name.bsky.social) sein – Handles werden automatisch aufgelöst.
+// note = echter Name/Account, erscheint als Tooltip auf dem Spaltenkopf.
 const FEEDS = [
-  { n:1, color:'#ff5666', actor:'did:plc:xgp54utcqjos3iemsoe3mq5e', rkey:'breakingnews2',       note:'Breaking News 2.0' },
-  { n:2, color:'#38bdf8', actor:'did:plc:3jo4rznkvry3yldohbuloenc', rkey:'global-breaking-news', note:'Global Breaking News' },
-  { n:3, color:'#a3e635', actor:'did:plc:knn7z7yiwth6s2x54kdf3iaa', rkey:'aaacthc3n74vo',        note:'Feed #3 (sf44)' },
-  { n:4, color:'#f472b6', actor:'did:plc:mszs6sub5ubs5bvk3momex6d', rkey:'aaancxel3o5ai',        note:'Feed #4' },
-  { n:5, color:'#fbbf24', actor:'cincyblog.bsky.social',            rkey:'aaadba22xjmeg',        note:'cincyblog' },
-  { n:6, color:'#a78bfa', actor:'ryandaman32.bsky.social',          rkey:'breakingnews-feed',    note:'ryandaman32' },
-  { n:7, color:'#34d399', actor:'asna.bsky.social',                 rkey:'aaaghrlpoi6bm',        note:'asna' },
-  { n:8, color:'#fb923c', actor:'fightingliberal.bsky.social',      rkey:'Breaking-News',        note:'fightingliberal' },
+  { n:1, kind:'feed',   color:'#ff5666', actor:'did:plc:xgp54utcqjos3iemsoe3mq5e', rkey:'breakingnews2',       note:'Breaking News 2.0' },
+  { n:2, kind:'feed',   color:'#38bdf8', actor:'did:plc:3jo4rznkvry3yldohbuloenc', rkey:'global-breaking-news', note:'Global Breaking News' },
+  { n:3, kind:'feed',   color:'#a3e635', actor:'did:plc:knn7z7yiwth6s2x54kdf3iaa', rkey:'aaacthc3n74vo',        note:'Feed #3 (sf44)' },
+  { n:4, kind:'feed',   color:'#f472b6', actor:'did:plc:mszs6sub5ubs5bvk3momex6d', rkey:'aaancxel3o5ai',        note:'Feed #4' },
+  { n:5, kind:'feed',   color:'#fbbf24', actor:'cincyblog.bsky.social',            rkey:'aaadba22xjmeg',        note:'cincyblog' },
+  { n:6, kind:'feed',   color:'#a78bfa', actor:'ryandaman32.bsky.social',          rkey:'breakingnews-feed',    note:'ryandaman32' },
+  { n:7, kind:'feed',   color:'#34d399', actor:'asna.bsky.social',                 rkey:'aaaghrlpoi6bm',        note:'asna' },
+  { n:8, kind:'feed',   color:'#fb923c', actor:'fightingliberal.bsky.social',      rkey:'Breaking-News',        note:'fightingliberal' },
+  { n:9, kind:'author', color:'#22d3ee', actor:'bbcnews-world-rss.bsky.social',                                 note:'BBC World (Account)' },
 ];
-
-// TOP-BREAKING: Story zählt, wenn sie bei mindestens so vielen VERSCHIEDENEN Accounts aufschlägt …
-const TOP_MIN_SOURCES = 2;
-// … und nicht älter ist als so viele Stunden.
-const TOP_WINDOW_H = 2;
 
 const data = FEEDS.map(f=>({...f, name:`Breaking #${f.n}`, items:[], status:'pending'}));
 let loadedCount = 0;
@@ -149,7 +135,7 @@ async function fetchJSON(url){
   return null;
 }
 
-// Handle -> DID (einmal je Handle, danach gecacht)
+// Handle -> DID (einmal je Handle, danach gecacht) – nur für kuratierte Feeds nötig
 const didCache = {};
 async function resolveActor(actor){
   if(!actor) return null;
@@ -162,6 +148,7 @@ async function resolveActor(actor){
 }
 function feedURI(did, rkey){ return `at://${did}/app.bsky.feed.generator/${rkey}`; }
 function getFeedURL(uri){ return `https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?feed=${encodeURIComponent(uri)}&limit=40`; }
+function authorURL(actor){ return `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(actor)}&limit=40&filter=posts_no_replies`; }
 
 // Web-Link zu einem Post
 function postURL(post){
@@ -188,56 +175,7 @@ function parsePosts(j){
   return out;
 }
 
-// === TOP-BREAKING: gleiche Story über mehrere Accounts bündeln ===
-const STOP = new Set(['about','after','again','could','would','should','their','there','these','those','which','while','where','being','first','still','three','under','since','other','against','among','because','before','during','people','breaking','news','update','updates','latest','watch','video','photos','report','reports','follow','story','developing','just','live',
-'einen','gegen','nicht','werden','haben','wegen','immer','schon','wieder','sollte','koennte','wurde','worden','diese','dieser','einem','einer','durch','zwischen','mehr','sein']);
-function sigWords(t){
-  return (t||'').toLowerCase()
-    .replace(/https?:\/\/\S+/g,' ')
-    .replace(/[^a-zäöüßàâçéèêëîïôûùüÿñæœ0-9\s]/g,' ')
-    .split(/\s+/).filter(w=>w.length>=5 && !STOP.has(w));
-}
-function topClusters(){
-  const all=[];
-  data.forEach(f=>{ if(f.status==='ok') f.items.forEach(i=>all.push({title:i.title,link:i.link,date:i.date,src:i.src,words:sigWords(i.title)})); });
-  all.sort((a,b)=>b.date-a.date);
-  const clusters=[];
-  for(const it of all){
-    if(it.words.length<2) continue;
-    let best=null,bestShared=0;
-    for(const c of clusters){
-      let shared=0; for(const w of it.words) if(c.wordset.has(w)) shared++;
-      if(shared>bestShared){ bestShared=shared; best=c; }
-    }
-    if(best && bestShared>=2){
-      best.sources.add(it.src);
-      it.words.forEach(w=>best.wordset.add(w));
-    } else {
-      clusters.push({title:it.title,link:it.link,date:it.date,src:it.src,sources:new Set([it.src]),wordset:new Set(it.words)});
-    }
-  }
-  const now = Date.now();
-  const ageH = c => Math.max(0,(now - c.date.getTime())/3600000);
-  const hot  = c => c.sources.size / Math.pow(ageH(c) + 1.5, 1.8);
-  return clusters.filter(c=>c.sources.size>=TOP_MIN_SOURCES && ageH(c) <= TOP_WINDOW_H).sort((a,b)=> hot(b)-hot(a));
-}
-function topColumnHTML(q){
-  let cl = topClusters();
-  if(q) cl = cl.filter(c=>c.title.toLowerCase().includes(q) || [...c.sources].some(s=>s.toLowerCase().includes(q)));
-  const body = cl.length ? cl.map(c=>{
-    const n=c.sources.size, full=[...c.sources].map(s=>'@'+s).join(', ');
-    return `<a class="item" href="${c.link}" target="_blank" rel="noopener" draggable="false" style="--barc:var(--urgent)">
-      <div class="item-meta"><span class="badge" title="${esc(full)}">×${n}</span><span class="item-time">${timeAgo(c.date)}</span></div>
-      <div class="item-title">${esc(c.title)}</div></a>`;
-  }).join('') : `<div class="col-msg">Noch keine Story bei ≥${TOP_MIN_SOURCES} Accounts</div>`;
-  return `<div class="col box top-box" data-src="__TOP__" style="${customH['__TOP__']?`height:${customH['__TOP__']}px`:''}">
-    <div class="col-head"><span class="src-dot" style="background:var(--urgent)"></span><span class="col-name">▲ TOP-BREAKING</span><span class="col-count">${cl.length||''}</span></div>
-    <div class="col-items">${body}</div>
-    <div class="col-grip" title="Höhe ziehen">▾</div>
-  </div>`;
-}
-
-// === Eine Kachel je Feed ===
+// === Eine Spalte je Quelle ===
 function boxItem(i, color){
   return `<a class="item" href="${i.link}" target="_blank" rel="noopener" draggable="false" style="--barc:${color}">
     <div class="item-meta"><span class="item-src">@${esc(i.src)}</span>${i.isRT?'<span class="item-rt">· RT</span>':''}<span class="item-time">${timeAgo(i.date)}</span></div>
@@ -248,35 +186,21 @@ function boxHTML(feed, q){
   let items = feed.status==='ok' ? feed.items : [];
   const noteHit = ((feed.note||'')+' '+feed.name).toLowerCase().includes(q);
   if(q) items = items.filter(i=>i.title.toLowerCase().includes(q) || i.src.toLowerCase().includes(q) || noteHit);
-  if(q && !items.length) return '';
   const color = feed.color || 'var(--faint)';
   let body;
-  if(items.length){ body = items.map(i=>boxItem(i,color)).join(''); }
+  if(feed.status==='ok'){ body = items.length ? items.map(i=>boxItem(i,color)).join('') : `<div class="col-msg">${q?'– kein Treffer –':'–'}</div>`; }
   else if(feed.status==='loading'||feed.status==='pending'){ body = `<div class="col-msg">⟳ lädt…</div>`; }
   else if(feed.status==='fail'){ body = `<div class="col-msg">✖ nicht lesbar\n${esc(feed.err||'')}</div>`; }
   else { body = `<div class="col-msg">–</div>`; }
-  return `<div class="col box" data-src="${esc(feed.name)}" style="${customH[feed.name]?`height:${customH[feed.name]}px`:''}">
-    <div class="col-head" title="${esc(feed.note||'')}"><span class="src-dot" style="background:${color}"></span><span class="col-name" style="color:${color}">⚡ ${esc(feed.name)}</span><span class="col-count">${items.length||''}</span></div>
+  return `<div class="col" data-src="${esc(feed.name)}">
+    <div class="col-head" title="${esc(feed.note||'')}"><span class="src-dot" style="background:${color}"></span><span class="col-name" style="color:${color}">⚡ ${esc(feed.name)}</span><span class="col-count">${(feed.status==='ok'&&items.length)||''}</span></div>
     <div class="col-items">${body}</div>
-    <div class="col-grip" title="Höhe ziehen">▾</div>
   </div>`;
 }
 
-function colCount(){
-  const grid = document.getElementById('columns');
-  const w = (grid ? grid.clientWidth : window.innerWidth) - 20;
-  const min = 250, gap = 10;
-  return Math.max(1, Math.floor((w + gap) / (min + gap)));
-}
 function render() {
   const q = document.getElementById('search-box') ? document.getElementById('search-box').value.toLowerCase().trim() : '';
-  const parts = [ topColumnHTML(q) ];
-  data.forEach(f=>{ const h = boxHTML(f,q); if(h) parts.push(h); });
-  const N = colCount();
-  const cols = Array.from({length:N}, ()=>[]);
-  parts.forEach((html,k)=> cols[k % N].push(html));
-  document.getElementById('columns').innerHTML =
-    cols.map(c=>`<div class="colset">${c.join('')}</div>`).join('');
+  document.getElementById('columns').innerHTML = data.map(f=>boxHTML(f,q)).join('');
   const sc = document.getElementById('search-count');
   if(sc){
     if(q){
@@ -286,73 +210,24 @@ function render() {
     } else sc.textContent = '';
   }
   navApply(false);
-  fitBoxes();
 }
-
-// --- Auto-Höhe + Ziehgriffe (wie bei den Speedboats) ---
-const customH = {};
-let autoH = 0;
-function fitBoxes(){
-  const grid = document.getElementById('columns');
-  if(!grid) return;
-  const allCols = grid.querySelectorAll('.col');
-  if(!allCols.length) return;
-  const N = grid.children.length || 1;
-  const rows = Math.ceil(allCols.length / N);
-  const gap = 10;
-  const cs = getComputedStyle(grid);
-  const avail = grid.clientHeight - parseFloat(cs.paddingTop||0) - parseFloat(cs.paddingBottom||0);
-  if(avail <= 0) return;
-  autoH = Math.max(120, Math.floor((avail - (rows-1)*gap) / rows));
-  allCols.forEach(col=>{
-    const key = col.getAttribute('data-src');
-    col.style.height = ((key && customH[key]) || autoH) + 'px';
-  });
-}
-window.addEventListener('resize', render);
-
-let dragCol = null, dragStartY = 0, dragStartH = 0;
-document.getElementById('columns').addEventListener('pointerdown', e=>{
-  const grip = e.target.closest('.col-grip'); if(!grip) return;
-  dragCol = grip.closest('.col'); if(!dragCol) return;
-  dragStartY = e.clientY;
-  dragStartH = dragCol.getBoundingClientRect().height;
-  try{ grip.setPointerCapture(e.pointerId); }catch(_){}
-  e.preventDefault();
-});
-window.addEventListener('pointermove', e=>{
-  if(!dragCol) return;
-  const h = Math.max(120, Math.round(dragStartH + (e.clientY - dragStartY)));
-  dragCol.style.height = h + 'px';
-});
-window.addEventListener('pointerup', ()=>{
-  if(!dragCol) return;
-  const key = dragCol.getAttribute('data-src');
-  const h = Math.round(dragCol.getBoundingClientRect().height);
-  if(key){
-    if(Math.abs(h - autoH) <= 6) delete customH[key];
-    else customH[key] = h;
-  }
-  dragCol = null;
-});
-document.getElementById('columns').addEventListener('dblclick', e=>{
-  const head = e.target.closest('.col-head'); if(!head) return;
-  const col = head.closest('.col'); if(!col) return;
-  const key = col.getAttribute('data-src'); if(!key) return;
-  delete customH[key];
-  col.style.height = autoH + 'px';
-});
 
 async function loadFeed(feed){
   feed.status='loading'; feed.err=''; render();
   try{
-    const did = await resolveActor(feed.actor);
-    if(!did){ throw new Error('Account/Handle nicht auflösbar'); }
-    const j = await fetchJSON(getFeedURL(feedURI(did, feed.rkey)));
+    let url;
+    if(feed.kind==='author'){
+      url = authorURL(feed.actor);
+    } else {
+      const did = await resolveActor(feed.actor);
+      if(!did){ throw new Error('Account/Handle nicht auflösbar'); }
+      url = getFeedURL(feedURI(did, feed.rkey));
+    }
+    const j = await fetchJSON(url);
     if(!j){ throw new Error('keine Antwort (Netz/Proxy)'); }
     if(j.error){ throw new Error(`${j.error}: ${j.message||''}`); }
     let items = parsePosts(j);
-    // In der Kachel entdoppeln: gleicher Post (URI) oder identischer Text nur einmal
+    // In der Spalte entdoppeln: gleicher Post (URI) oder identischer Text nur einmal
     const seen = new Set();
     items = items.filter(i=>{
       const k = (i.uri||'') + '|' + i.title.toLowerCase().slice(0,80);
@@ -382,7 +257,6 @@ async function runPool(items, limit, worker){
 }
 
 async function refreshAll(){
-  Object.keys(customH).forEach(k=>delete customH[k]);
   loadedCount = 0;
   data.forEach(f=>{f.items=[];f.status='pending';f.err='';});
   document.getElementById('load-status').textContent = 'lädt…';
@@ -418,6 +292,9 @@ function navApply(scroll){
   if(el){ el.classList.add('sel'); if(scroll) navScroll(el); }
 }
 function navScroll(el){
+  // Spalte waagerecht ins Bild holen …
+  const col = el.closest('.col'); if(col) col.scrollIntoView({block:'nearest',inline:'nearest'});
+  // … und die Meldung senkrecht in ihrer Spalte
   const box = el.closest('.col-items'); if(!box) return;
   const items = [...box.querySelectorAll('a.item')];
   if(items[0]===el){ box.scrollTop=0; return; }
