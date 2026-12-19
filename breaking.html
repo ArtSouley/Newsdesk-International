@@ -100,15 +100,12 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:42px;flex-
 // actor darf DID (did:plc:…) oder Handle (name.bsky.social) sein – Handles werden automatisch aufgelöst.
 // note = echter Name/Account, erscheint als Tooltip auf dem Spaltenkopf.
 const FEEDS = [
-  { n:1, kind:'feed',   color:'#ff5666', actor:'did:plc:xgp54utcqjos3iemsoe3mq5e', rkey:'breakingnews2',       note:'Breaking News 2.0' },
-  { n:2, kind:'feed',   color:'#38bdf8', actor:'did:plc:3jo4rznkvry3yldohbuloenc', rkey:'global-breaking-news', note:'Global Breaking News' },
-  { n:3, kind:'feed',   color:'#a3e635', actor:'did:plc:knn7z7yiwth6s2x54kdf3iaa', rkey:'aaacthc3n74vo',        note:'Feed #3 (sf44)' },
-  { n:4, kind:'feed',   color:'#f472b6', actor:'did:plc:mszs6sub5ubs5bvk3momex6d', rkey:'aaancxel3o5ai',        note:'Feed #4' },
-  { n:5, kind:'feed',   color:'#fbbf24', actor:'cincyblog.bsky.social',            rkey:'aaadba22xjmeg',        note:'cincyblog' },
-  { n:6, kind:'feed',   color:'#a78bfa', actor:'ryandaman32.bsky.social',          rkey:'breakingnews-feed',    note:'ryandaman32' },
-  { n:7, kind:'feed',   color:'#34d399', actor:'asna.bsky.social',                 rkey:'aaaghrlpoi6bm',        note:'asna' },
-  { n:8, kind:'feed',   color:'#fb923c', actor:'fightingliberal.bsky.social',      rkey:'Breaking-News',        note:'fightingliberal' },
-  { n:9, kind:'author', color:'#22d3ee', actor:'bbcnews-world-rss.bsky.social',                                 note:'BBC World (Account)' },
+  { n:1, kind:'feed',   color:'#38bdf8', actor:'did:plc:3jo4rznkvry3yldohbuloenc', rkey:'global-breaking-news', note:'Global Breaking News' },
+  { n:2, kind:'feed',   color:'#f472b6', actor:'did:plc:mszs6sub5ubs5bvk3momex6d', rkey:'aaancxel3o5ai',        note:'Feed (mszs6sub…)' },
+  { n:3, kind:'feed',   color:'#fbbf24', actor:'cincyblog.bsky.social',            rkey:'aaadba22xjmeg',        note:'cincyblog' },
+  { n:4, kind:'feed',   color:'#a78bfa', actor:'ryandaman32.bsky.social',          rkey:'breakingnews-feed',    note:'ryandaman32' },
+  { n:5, kind:'feed',   color:'#34d399', actor:'asna.bsky.social',                 rkey:'aaaghrlpoi6bm',        note:'asna' },
+  { n:6, kind:'feed',   color:'#fb923c', actor:'fightingliberal.bsky.social',      rkey:'Breaking-News',        note:'fightingliberal' },
 ];
 
 const data = FEEDS.map(f=>({...f, name:`Breaking #${f.n}`, items:[], status:'pending'}));
