@@ -78,9 +78,6 @@ header{display:flex;align-items:center;gap:12px;padding:0 14px;height:42px;flex-
 .item.urgent .item-src{color:var(--urgent);}
 .item:hover.urgent .item-title{color:var(--urgent);}
 .item.sel{background:var(--panel2);box-shadow:inset 0 0 0 2px #ffd24a;border-radius:4px;}
-.item.sel .item-title{cursor:text;}
-.item-title[contenteditable]{outline:none;}
-.item-title[contenteditable]::selection{background:#ffd24a;color:#0d1117;}
 
 .badge{display:inline-block;background:var(--urgent);color:#fff;font-weight:600;padding:1px 6px;border-radius:9px;font-size:0.56rem;font-family:var(--mono);}
 
@@ -161,7 +158,6 @@ const EXTRA_FEEDS = [
 ];
 const extra = EXTRA_FEEDS.map(f=>({...f, items:[], status:'pending'}));
 let loadedCount = 0;
-let editing = false;   // true, solange eine Meldung zum Markieren/Übersetzen offen ist (Auto-Update pausiert dann)
 
 setInterval(()=>{
   const n=new Date(), p=x=>String(x).padStart(2,'0');
@@ -308,7 +304,6 @@ function colCount(){
   return Math.max(1, Math.floor((w + gap) / (min + gap)));
 }
 function render() {
-  if(editing) return;   // während der Textauswahl nicht neu aufbauen – sonst ginge die Markierung verloren
   const q = document.getElementById('search-box') ? document.getElementById('search-box').value.toLowerCase().trim() : '';
   // Reihenfolge: TOP zuerst, dann die Quellen; verteilt reihum auf die Spalten-Stapel
   const parts = [ topColumnHTML(q) ];
@@ -326,6 +321,7 @@ function render() {
       sc.textContent = `${total} results`;
     } else sc.textContent = '';
   }
+  navApply(false);
   fitBoxes();
 }
 
@@ -453,69 +449,85 @@ async function refreshAll() {
   await Promise.all([ runPool(data, 6, loadFeed), runPool(extra, 6, loadExtra) ]);
 }
 
-// === Markieren per Klick + Text für die Übersetzung auswählen ===
-// 1 Klick auf eine Meldung: markieren (gelb) + Cursor an den Textanfang.
-// Dann:  Umschalt+←/→ zeichenweise · Strg+Umschalt+←/→ wortweise · Umschalt+Pos1/Ende zeilenweise · Strg+A ganzer Text · Strg+C kopieren.
-// Zusätzlich: Doppelklick = Wort, Dreifachklick = ganze Meldung.
-// Enter öffnet die Meldung, Esc hebt die Auswahl auf. Solange etwas markiert ist, pausiert das Auto-Update.
-const COLS = document.getElementById('columns');
-
-function clearSel(){
-  document.querySelectorAll('a.item.sel').forEach(a=>{
-    a.classList.remove('sel');
-    const t=a.querySelector('.item-title');
-    if(t){ t.removeAttribute('contenteditable'); t.removeAttribute('spellcheck'); }
-  });
-}
-function caretStart(el){
-  try{
-    el.focus({preventScroll:true});
-    const r=document.createRange(); r.selectNodeContents(el); r.collapse(true);
-    const s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
-  }catch(e){}
-}
-function selectItem(a){
-  clearSel();
-  a.classList.add('sel');
-  const t=a.querySelector('.item-title');
-  if(t){
-    t.setAttribute('contenteditable','true');
-    t.setAttribute('spellcheck','false');
-    editing=true;
-    caretStart(t);
-  }
-}
-function exitSelect(){
-  editing=false;
-  clearSel();
-  const s=window.getSelection(); if(s) s.removeAllRanges();
-  render();   // aufgeschobene Aktualisierung nachholen
-}
-
-// Text im markierten Feld NICHT editierbar machen – nur auswählen/kopieren erlauben
-COLS.addEventListener('beforeinput', e=>{ if(e.target && e.target.isContentEditable) e.preventDefault(); });
-COLS.addEventListener('paste',       e=>{ if(e.target && e.target.isContentEditable) e.preventDefault(); });
-COLS.addEventListener('drop',        e=>{ if(e.target && e.target.isContentEditable) e.preventDefault(); });
-
-COLS.addEventListener('click', e=>{
-  const a = e.target.closest('a.item');
-  if(!a){ if(editing) exitSelect(); return; }   // Klick ins Leere / auf Kopf -> Auswahl beenden
-  e.preventDefault();                            // per Klick nie öffnen – Öffnen mit Enter
-  if(a.classList.contains('sel')) return;        // schon markiert: Klick setzt nur den Cursor an die Klickstelle
-  selectItem(a);
+// Markieren ohne Öffnen: ist Text ausgewählt, zählt das Loslassen nicht als Link-Klick
+// Tastatur-Navigation: Pfeiltasten bewegen den Auswahl-Balken (←/→ Kachel, ↑/↓ Meldung), Enter öffnet
+let selCol = 0, selRow = 0, navActive = false;
+// 1. Klick markiert die Meldung (gelber Rahmen), 2. Klick auf dieselbe öffnet sie.
+// Ab der Markierung steuern die Pfeiltasten (↑/↓/←/→) weiter. Der Klick setzt den Fokus,
+// deshalb reagieren die Pfeiltasten danach zuverlässig – ganz ohne Reload.
+document.getElementById('columns').addEventListener('click', e=>{
+  const a = e.target.closest('a.item'); if(!a) return;
+  const sel = window.getSelection();
+  if(sel && !sel.isCollapsed && sel.toString().trim().length>0){ e.preventDefault(); return; }
+  if(a.classList.contains('sel')) return;            // 2. Klick -> Meldung öffnen
+  e.preventDefault();                                 // 1. Klick -> nur markieren
+  const cs = navCols(); const ci = cs.indexOf(a.closest('.col')); if(ci<0) return;
+  const ri = navItems(ci).indexOf(a); if(ri<0) return;
+  navActive = true; selCol = ci; selRow = ri; navApply(false);
 });
-
+function navCols(){ return [...document.querySelectorAll('#columns .col')]; }
+function navItems(ci){ const c = navCols()[ci]; return c ? [...c.querySelectorAll('a.item')] : []; }
+function navApply(scroll){
+  document.querySelectorAll('a.item.sel').forEach(e=>e.classList.remove('sel'));
+  if(!navActive) return;
+  const cs = navCols(); if(!cs.length) return;
+  selCol = Math.max(0, Math.min(selCol, cs.length-1));
+  const items = navItems(selCol); if(!items.length) return;
+  selRow = Math.max(0, Math.min(selRow, items.length-1));
+  const el = items[selRow];
+  if(el){ el.classList.add('sel'); if(scroll) navScroll(el); }
+}
+function navScroll(el){
+  const box = el.closest('.col-items'); if(!box) return;
+  const items = [...box.querySelectorAll('a.item')];
+  if(items[0]===el){ box.scrollTop=0; return; }
+  const er = el.getBoundingClientRect(), br = box.getBoundingClientRect();
+  if(er.bottom > br.bottom){ box.scrollTop += (er.top - br.top) - 6; }
+  else if(er.top < br.top){ box.scrollTop += (er.bottom - br.bottom) + 6; }
+  el.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function navMove(dCol, dRow){
+  const cs = navCols(); if(!cs.length) return;
+  if(dCol){
+    let nc = selCol;
+    for(let k=0;k<cs.length;k++){ nc=(nc+dCol+cs.length)%cs.length; if(navItems(nc).length){ selCol=nc; break; } }
+    selRow = Math.min(selRow, Math.max(0, navItems(selCol).length-1));
+  }
+  if(dRow){ const len=navItems(selCol).length; if(len) selRow=(selRow+dRow+len)%len; }
+  navApply(true);
+}
 window.addEventListener('keydown', e=>{
-  const ae=document.activeElement;
-  const inEdit = ae && ae.isContentEditable;
-  if(e.key==='Escape'){ if(inEdit){ e.preventDefault(); exitSelect(); } return; }
-  if(inEdit && e.key==='Enter'){
-    e.preventDefault();
-    const a=ae.closest('a.item'); if(a) window.open(a.href,'_blank','noopener');
+  const sb=document.getElementById('search-box');
+  const tag=(e.target.tagName||'').toLowerCase();
+  if((tag==='input'||tag==='textarea') && !(e.target===sb && sb && sb.value==='')) return;
+  if(e.key==='Enter'){
+    if(!navActive) return;
+    const el=navItems(selCol)[selRow];
+    if(el){ e.preventDefault(); window.open(el.href,'_blank','noopener'); }
     return;
   }
-  // alle anderen Tasten im markierten Text (Pfeile, Umschalt+Pfeil, Strg+A/C, Pos1/Ende) -> native Textauswahl
+  const dirs={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowUp:[0,-1]};
+  if(!(e.key in dirs)) return;
+  e.preventDefault();
+  if(!navActive){
+    navActive=true;
+    const cs=navCols(); selCol=0; selRow=0;
+    for(let i=0;i<cs.length;i++){ if(navItems(i).length){ selCol=i; break; } }
+    navApply(true);
+    return;
+  }
+  navMove(dirs[e.key][0], dirs[e.key][1]);
 });
+function navRefocus(){
+  const cols=document.getElementById('columns');
+  const sb=document.getElementById('search-box');
+  if(sb && document.activeElement===sb) sb.blur();
+  if(cols){ cols.tabIndex=-1; cols.style.outline='none'; try{ cols.focus({preventScroll:true}); }catch(e){ try{ cols.focus(); }catch(_){} } }
+  if(navActive) navApply(false);
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ navRefocus(); setTimeout(navRefocus,80); } });
+window.addEventListener('focus', ()=>{ navRefocus(); setTimeout(navRefocus,80); });
+window.addEventListener('pageshow', navRefocus);
 
 refreshAll();
 setInterval(refreshAll, 120000);
